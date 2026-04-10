@@ -1,0 +1,1983 @@
+﻿<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kuiz Interaktif</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+
+    .timer-critical {
+      color: #dc2626;
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-in {
+      animation: fadeIn 0.35s ease-out;
+    }
+
+    @keyframes confetti-fall {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate3d(var(--dx), 320px, 0) rotate(var(--rot));
+        opacity: 0;
+      }
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 14px;
+      border-radius: 2px;
+      animation: confetti-fall 900ms ease-out forwards;
+      will-change: transform, opacity;
+    }
+
+    @keyframes wrong-flash {
+      0% { opacity: 0; }
+      20% { opacity: 1; }
+      80% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .wrong-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(220, 38, 38, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 40;
+    }
+
+    .wrong-overlay.active {
+      animation: wrong-flash 650ms ease-out forwards;
+    }
+
+    .correct-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 185, 129, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 40;
+    }
+
+    .correct-overlay.active {
+      animation: wrong-flash 600ms ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-screen overflow-hidden flex flex-col items-center justify-start p-3 lg:p-4">
+
+  <div class="max-w-[1400px] w-full h-full lg:grid lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-5">
+    <div class="space-y-4 min-h-0">
+    <div class="flex flex-col md:flex-row gap-3 items-stretch">
+      <div class="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden p-6 flex-1 flex flex-col justify-center">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+          <span class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Pusingan Kuiz</span>
+        </div>
+        <h1 id="mainTitle" class="text-2xl font-extrabold text-slate-800">Kuiz Interaktif</h1>
+        <p id="subTitle" class="text-sm font-semibold text-slate-500 mt-1">Anjuran Program</p>
+      </div>
+
+      <div class="bg-white rounded-[2.5rem] shadow-xl border-2 border-indigo-100 overflow-hidden p-6 flex items-center gap-6 min-w-[280px]">
+        <div class="flex-1">
+          <div class="text-[10px] uppercase font-black text-slate-400 tracking-widest mb-1">Masa Menjawab</div>
+          <div id="timerDisplay" class="text-5xl font-black tabular-nums tracking-tighter transition-colors duration-300">01:00</div>
+        </div>
+        <button id="resetTimerBtn" aria-label="Reset masa" class="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="questionCard" class="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden p-8 md:p-10 relative min-h-[320px] md:min-h-[360px] flex flex-col justify-center border-b-[12px] border-indigo-500 transition-all duration-500">
+      <button id="goBtn" aria-label="Mula kuiz" class="absolute bottom-6 right-6 md:bottom-8 md:right-8 w-24 h-24 rounded-full bg-red-600 hover:bg-red-700 text-white font-black text-3xl shadow-xl shadow-red-200 active:scale-95 transition-all duration-200 z-20">
+        GO
+      </button>
+
+      <div id="subjectBadge" class="hidden absolute top-8 left-8 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest shadow-sm bg-slate-100 border border-slate-200 text-slate-600">
+         Memuatkan...
+      </div>
+
+      <div id="confettiLayer" class="pointer-events-none absolute inset-0 overflow-hidden z-30"></div>
+      <div id="wrongOverlay" class="wrong-overlay">
+        <div class="text-white text-[180px] md:text-[220px] font-black leading-none">✕</div>
+      </div>
+      <div id="correctOverlay" class="correct-overlay">
+        <div class="text-white text-[180px] md:text-[220px] font-black leading-none">✓</div>
+      </div>
+
+      <div id="questionBlock" class="mt-4 animate-in">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div id="qMeta" class="text-sm font-bold text-slate-400 uppercase tracking-wide">Sila tekan 'Seterusnya'</div>
+          <div class="flex items-center gap-3 text-xs font-bold text-slate-600">
+            <label class="inline-flex items-center gap-1">
+              <input id="typeSubjektif" type="checkbox" checked class="w-3.5 h-3.5" />
+              <span>Subjektif</span>
+            </label>
+            <label class="inline-flex items-center gap-1">
+              <input id="typeMcq" type="checkbox" checked class="w-3.5 h-3.5" />
+              <span>Multiple Choice</span>
+            </label>
+          </div>
+        </div>
+        <h2 id="questionText" class="text-3xl md:text-5xl font-extrabold leading-[1.15] text-slate-800">Sudah sedia untuk kuiz?</h2>
+      </div>
+
+      <div id="answerWrap" class="mt-10 p-6 rounded-[2rem] bg-slate-50 border border-slate-100 hidden animate-in">
+        <div class="text-emerald-600 font-black uppercase text-[10px] mb-2 tracking-widest">Jawapan Betul</div>
+        <div id="answerText" class="text-2xl md:text-3xl font-black text-slate-800"></div>
+        <div id="explainText" class="text-slate-500 mt-2 text-sm font-medium italic"></div>
+      </div>
+    </div>
+
+    <div class="flex flex-col md:flex-row items-center justify-between gap-4 pt-4">
+      <div class="flex items-center gap-4">
+        <div class="text-center md:text-left">
+          <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Status Semasa</div>
+          <div class="font-bold text-slate-700">Pusingan <span id="roundCount" class="text-indigo-600">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    </div>
+
+    <aside id="moderatorScorePanel" class="mt-4 lg:mt-0 lg:sticky lg:top-3 h-fit space-y-3">
+    <div id="inlineScoreboardCard" class="hidden bg-white rounded-[2rem] shadow-xl border border-gray-100 p-5">
+      <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Markah Kumpulan</div>
+      <div id="syncStatus" class="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Sync: OFFLINE</div>
+      <div class="text-xs text-slate-500 font-semibold mb-3">Shortcut: Numpad 1-6 tambah markah, Numpad 0 semak, Numpad . salah (buzzer).</div>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-center">
+          <div class="text-xs font-bold text-rose-500 uppercase">🦒 Zirafah Data</div>
+          <div id="scoreA" class="text-2xl font-black text-rose-700">0</div>
+        </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center">
+          <div class="text-xs font-bold text-amber-500 uppercase">🐘 Gajah Bentuk</div>
+          <div id="scoreB" class="text-2xl font-black text-amber-700">0</div>
+        </div>
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center">
+          <div class="text-xs font-bold text-emerald-500 uppercase">🐝 Lebah Masa</div>
+          <div id="scoreC" class="text-2xl font-black text-emerald-700">0</div>
+        </div>
+        <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-center">
+          <div class="text-xs font-bold text-sky-500 uppercase">🐯 Harimau Wang</div>
+          <div id="scoreD" class="text-2xl font-black text-sky-700">0</div>
+        </div>
+        <div class="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-center">
+          <div class="text-xs font-bold text-violet-500 uppercase">🐞 Ladybird Pecahan</div>
+          <div id="scoreE" class="text-2xl font-black text-violet-700">0</div>
+        </div>
+        <div class="rounded-xl border border-fuchsia-200 bg-fuchsia-50 px-3 py-2 text-center">
+          <div class="text-xs font-bold text-fuchsia-500 uppercase">🦓 Zebra Nombor</div>
+          <div id="scoreF" class="text-2xl font-black text-fuchsia-700">0</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 gap-2">
+          <button data-team="A" class="team-score-btn rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3 px-3 text-lg transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">+1 🦒 Zirafah Data</button>
+          <button data-team="B" class="team-score-btn rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold py-3 px-3 text-lg transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">+1 🐘 Gajah Bentuk</button>
+          <button data-team="C" class="team-score-btn rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 px-3 text-lg transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">+1 🐝 Lebah Masa</button>
+        </div>
+        <div class="grid grid-cols-1 gap-2">
+          <button data-team="D" class="team-score-btn rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3 px-3 text-lg transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">+1 🐯 Harimau Wang</button>
+          <button data-team="E" class="team-score-btn rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold py-3 px-3 text-lg transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">+1 🐞 Ladybird Pecahan</button>
+          <button data-team="F" class="team-score-btn rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-extrabold py-3 px-3 text-lg transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">+1 🦓 Zebra Nombor</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 gap-2 mt-3 pt-3 border-t border-slate-200 max-w-[250px] mx-auto w-full">
+        <button id="revealBtn" class="rounded-xl font-bold py-3 px-3 text-base transition-all duration-200 active:scale-95 shadow-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50">
+          Semak Jawapan
+        </button>
+        <button id="nextBtn" class="rounded-xl font-bold py-3 px-3 text-base transition-all duration-200 active:scale-95 shadow-md border border-slate-300 bg-slate-700 text-white hover:bg-slate-800">
+          Skip (Tiada Markah)
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-md p-4">
+      <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Rujukan Numpad</div>
+      <div id="refTeamList" class="grid grid-cols-1 gap-2 text-sm font-bold text-slate-700"></div>
+      <div class="mt-2 text-xs font-semibold text-slate-500">`0` = Semak Jawapan, `.` = Salah (buzzer + auto next)</div>
+      <button id="nextOnlyBtn" class="mt-3 w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 px-3 text-base transition-all duration-200 active:scale-95">
+        Next Soalan (Tanpa Markah)
+      </button>
+      <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">External Scoreboard</div>
+        <input id="externalScoreboardUrl" readonly class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700" />
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <button id="openScoreboardBtn" type="button" class="rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2">Buka</button>
+          <button id="copyScoreboardBtn" type="button" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2">Salin Link</button>
+        </div>
+      </div>
+    </div>
+    </aside>
+  </div>
+
+  <button id="setupToggleBtn" class="fixed bottom-4 right-4 z-50 rounded-full bg-slate-900 text-white w-14 h-14 shadow-xl text-xl font-black hover:bg-slate-800">🔒</button>
+  <div id="setupPanel" class="hidden fixed inset-0 z-50 bg-black/45 p-4 md:p-6">
+    <div class="max-w-3xl mx-auto bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-black text-slate-800">Admin / Setup</h3>
+        <button id="setupCloseBtn" class="rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-200">Tutup</button>
+      </div>
+      <div class="p-6 space-y-5 max-h-[80vh] overflow-auto">
+        <div id="setupLockWrap" class="space-y-2">
+          <label class="text-sm font-bold text-slate-700">Masukkan PIN Setup</label>
+          <div class="flex gap-2">
+            <input id="setupPinInput" type="password" placeholder="Contoh: 1234" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 font-semibold" />
+            <button id="setupUnlockBtn" class="rounded-xl bg-slate-900 text-white px-4 py-2 font-bold">Unlock</button>
+          </div>
+          <div id="setupLockMsg" class="text-xs text-slate-500">PIN default: 1234</div>
+        </div>
+
+        <div id="setupContent" class="hidden space-y-5">
+          <div>
+            <div class="text-sm font-black text-slate-700 mb-2">Tajuk Program</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input id="setupTitleInput" class="rounded-xl border border-slate-300 px-3 py-2 font-semibold" placeholder="Tajuk utama" />
+              <input id="setupSubTitleInput" class="rounded-xl border border-slate-300 px-3 py-2 font-semibold" placeholder="Sub tajuk" />
+            </div>
+          </div>
+
+          <div>
+            <div class="text-sm font-black text-slate-700 mb-2">Nama Kumpulan</div>
+            <div id="teamEditorWrap" class="space-y-2"></div>
+            <button id="addTeamBtn" type="button" class="mt-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 text-xs font-bold">+ Tambah Kumpulan</button>
+          </div>
+
+          <div>
+            <div class="text-sm font-black text-slate-700 mb-2">Upload Soalan (CSV)</div>
+            <div class="flex flex-wrap gap-2 mb-2">
+              <button id="downloadSubjektifTemplateBtn" type="button" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 text-xs font-bold">Download Template Subjektif</button>
+              <button id="downloadMcqTemplateBtn" type="button" class="rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-3 py-2 text-xs font-bold">Download Template MCQ</button>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <label class="text-xs font-black text-slate-500 uppercase tracking-wide">Fail Set A</label>
+              <input id="questionFileInputA" type="file" accept=".csv,text/csv,.json,application/json" class="block w-full text-sm font-semibold" />
+              <label class="text-xs font-black text-slate-500 uppercase tracking-wide mt-1">Fail Set B</label>
+              <input id="questionFileInputB" type="file" accept=".csv,text/csv,.json,application/json" class="block w-full text-sm font-semibold" />
+              <button id="importTwoFilesBtn" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Import 2 Fail</button>
+            </div>
+            <div class="text-xs text-slate-500 mt-1">Upload fail A untuk Set A, fail B untuk Set B. Format Subjektif: <code>soalan,jawapan betul,hint</code>. Format MCQ: <code>soalan,jawapan betul,jawapan salah 1,jawapan salah 2,jawapan salah 3,hint</code>.</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 p-3">
+            <label class="flex items-center gap-3">
+              <input id="useExternalScoreboardToggle" type="checkbox" class="w-4 h-4" />
+              <span class="font-bold text-slate-700">Guna scoreboard device lain (realtime)</span>
+            </label>
+            <div class="text-xs text-slate-500 mt-1">OFF = guna scoreboard dalam page moderator sahaja.</div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <div class="text-xs font-black text-slate-500 uppercase tracking-wide mb-1">Realtime Server URL</div>
+              <input id="realtimeServerUrlInput" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" placeholder="https://nama-app.onrender.com" />
+            </div>
+            <div>
+              <div class="text-xs font-black text-slate-500 uppercase tracking-wide mb-1">External Scoreboard URL</div>
+              <input id="externalScoreboardUrlInputSetup" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" placeholder="https://kjoscore.netlify.app/" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="setupSaveBtn" class="rounded-xl bg-emerald-600 text-white px-4 py-2 font-bold">Simpan Setup</button>
+            <button id="setupResetBtn" class="rounded-xl bg-slate-200 text-slate-800 px-4 py-2 font-bold">Reset Default</button>
+          </div>
+          <div id="setupMsg" class="text-sm font-bold text-slate-600"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous"></script>
+<script>
+const MODERATOR_CLIENT_ID = `moderator-${Math.random().toString(36).slice(2, 10)}`;
+let socket = null;
+
+const MATH_SYLLABUS = [
+  "Nombor Hingga 1000",
+  "Tambah, Tolak, Darab dan Bahagi",
+  "Pecahan dan Perpuluhan",
+  "Wang",
+  "Masa dan Waktu",
+  "Panjang, Jisim dan Isi Padu Cecair",
+  "Bentuk",
+  "Data"
+];
+
+const SCIENCE_SYLLABUS = [
+  "Kemahiran Saintifik",
+  "Manusia",
+  "Haiwan",
+  "Tumbuhan",
+  "Terang dan Gelap",
+  "Elektrik",
+  "Campuran",
+  "Bumi",
+  "Teknologi"
+];
+
+const BASE_MATH_POOL = [
+  { q: "Nyatakan nilai digit bagi 5 dalam nombor 542.", a: "500", meta: "Nombor Hingga 1000", explain: "Digit 5 berada pada nilai tempat ratus." },
+  { q: "Tuliskan 'Sembilan ratus lapan' dalam angka.", a: "908", meta: "Nombor Hingga 1000", explain: "9 ratus, 0 puluh, 8 sa." },
+  { q: "Bundarkan 785 kepada puluh terdekat.", a: "790", meta: "Nombor Hingga 1000", explain: "Digit sa ialah 5, jadi bundar naik." },
+  { q: "450 + 230 = ?", a: "680", meta: "Tambah, Tolak, Darab dan Bahagi", explain: "Jumlah 450 dan 230 ialah 680." },
+  { q: "900 - 450 = ?", a: "450", meta: "Tambah, Tolak, Darab dan Bahagi", explain: "900 tolak 450 berbaki 450." },
+  { q: "7 darab 5 = ?", a: "35", meta: "Tambah, Tolak, Darab dan Bahagi", explain: "7 kumpulan 5 bersamaan 35." },
+  { q: "18 bahagi 2 = ?", a: "9", meta: "Tambah, Tolak, Darab dan Bahagi", explain: "18 dibahagi sama rata kepada 2 kumpulan." },
+  { q: "Satu perdua juga disebut sebagai...", a: "Setengah / Separuh", meta: "Pecahan dan Perpuluhan", explain: "1/2 ialah setengah." },
+  { q: "Tukarkan 1/4 kepada perpuluhan.", a: "0.25", meta: "Pecahan dan Perpuluhan", explain: "Satu perempat bersamaan sifar perpuluhan dua lima." },
+  { q: "RM10.00 - RM4.50 = ?", a: "RM5.50", meta: "Wang", explain: "10 ringgit tolak 4 ringgit 50 sen." },
+  { q: "Pukul lapan suku ditulis sebagai...", a: "8:15", meta: "Masa dan Waktu", explain: "Suku jam ialah 15 minit." },
+  { q: "1 kilogram bersamaan berapa gram?", a: "1000 gram", meta: "Panjang, Jisim dan Isi Padu Cecair", explain: "Penukaran unit asas jisim." },
+  { q: "Nyatakan unit sesuai untuk isi air dalam botol besar.", a: "Liter", meta: "Panjang, Jisim dan Isi Padu Cecair", explain: "Isi padu cecair banyak guna liter." },
+  { q: "Berapakah bilangan sisi bagi segi tiga?", a: "3", meta: "Bentuk", explain: "Segi tiga mempunyai tiga sisi." },
+  { q: "Namakan bentuk 3D yang menyerupai tin minuman.", a: "Silinder", meta: "Bentuk", explain: "Tin minuman berbentuk silinder." },
+  { q: "Carta palang digunakan untuk apa?", a: "Membandingkan data", meta: "Data", explain: "Carta palang memudahkan perbandingan kuantiti." }
+];
+
+const BASE_SCIENCE_POOL = [
+  { q: "Sebutkan satu kemahiran proses sains.", a: "Memerhati / Mengelas / Mengukur", meta: "Kemahiran Saintifik", explain: "Mana-mana satu jawapan diterima." },
+  { q: "Kita menghidu bau bunga menggunakan deria...", a: "Hidu (hidung)", meta: "Manusia", explain: "Deria hidu berfungsi melalui hidung." },
+  { q: "Macam mana kita boleh tahu ada bahaya di dapur?", a: "Terhidu bau gas", meta: "Manusia", explain: "Deria hidu membantu kita kesan bahaya seperti kebocoran gas." },
+  { q: "Jika terhidu bau gas di dapur, tindakan selamat pertama ialah...", a: "Beritahu orang dewasa dengan segera", meta: "Manusia", explain: "Utamakan keselamatan dan maklumkan orang dewasa segera." },
+  { q: "Adakah berat badan manusia biasanya bertambah apabila membesar?", a: "Ya", meta: "Manusia", explain: "Pertumbuhan mempengaruhi saiz dan berat badan." },
+  { q: "Sebutkan satu haiwan yang melahirkan anak.", a: "Kucing / Lembu / Gajah", meta: "Haiwan", explain: "Mamalia melahirkan anak." },
+  { q: "Sebutkan satu haiwan yang bertelur.", a: "Ayam / Burung / Penyu", meta: "Haiwan", explain: "Banyak haiwan membiak melalui telur." },
+  { q: "Apakah keperluan asas untuk biji benih bercambah?", a: "Air, udara dan suhu yang sesuai", meta: "Tumbuhan", explain: "Faktor ini membantu percambahan benih." },
+  { q: "Sebutkan sumber cahaya utama di Bumi.", a: "Matahari", meta: "Terang dan Gelap", explain: "Matahari ialah sumber cahaya semula jadi utama." },
+  { q: "Bayang-bayang terbentuk apabila cahaya...", a: "Dihalang oleh objek", meta: "Terang dan Gelap", explain: "Objek legap menghalang laluan cahaya." },
+  { q: "Namakan satu komponen elektrik dalam litar mudah.", a: "Sel kering / Mentol / Suis", meta: "Elektrik", explain: "Mana-mana satu komponen diterima." },
+  { q: "Contoh bahan yang larut dalam air ialah...", a: "Gula / Garam", meta: "Campuran", explain: "Bahan larut akan bercampur sekata." },
+  { q: "Air mengalir dari tempat ___ ke tempat rendah.", a: "Tinggi", meta: "Bumi", explain: "Air mengalir mengikut cerun graviti." },
+  { q: "Namakan satu bentuk 3D yang digunakan dalam set binaan.", a: "Kubus / Prisma / Silinder", meta: "Teknologi", explain: "Set binaan menggunakan bentuk 3D." }
+];
+
+const TARGET_MATH_COUNT = 200;
+const TARGET_SCIENCE_COUNT = 200;
+
+function addUniqueQuestion(pool, seen, item) {
+  const key = `${item.meta}|${item.q}|${item.a}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  pool.push(item);
+}
+
+function buildMathPool(target = TARGET_MATH_COUNT) {
+  const pool = [...BASE_MATH_POOL];
+  const seen = new Set(pool.map((x) => `${x.meta}|${x.q}|${x.a}`));
+  let i = 0;
+
+  while (pool.length < target && i < 20000) {
+    const mode = i % 8;
+    if (mode === 0) {
+      const n = 100 + (i * 37) % 900;
+      const pos = i % 3;
+      const digit = String(n)[pos];
+      const place = pos === 0 ? "ratus" : pos === 1 ? "puluh" : "sa";
+      const value = Number(digit) * (pos === 0 ? 100 : pos === 1 ? 10 : 1);
+      addUniqueQuestion(pool, seen, {
+        q: `Dalam nombor ${n}, apakah nilai digit ${digit} pada tempat ${place}?`,
+        a: `${value}`,
+        meta: "Nombor Hingga 1000",
+        explain: `Digit ${digit} pada tempat ${place} bernilai ${value}.`
+      });
+    } else if (mode === 1) {
+      const a = 120 + (i * 17) % 700;
+      const b = 20 + (i * 13) % 200;
+      addUniqueQuestion(pool, seen, {
+        q: `${a} + ${b} = ?`,
+        a: `${a + b}`,
+        meta: "Tambah, Tolak, Darab dan Bahagi",
+        explain: "Tambah dua nombor mengikut nilai tempat."
+      });
+    } else if (mode === 2) {
+      const a = 300 + (i * 19) % 650;
+      const b = 40 + (i * 7) % 250;
+      const big = Math.max(a, b);
+      const small = Math.min(a, b);
+      addUniqueQuestion(pool, seen, {
+        q: `${big} - ${small} = ?`,
+        a: `${big - small}`,
+        meta: "Tambah, Tolak, Darab dan Bahagi",
+        explain: "Tolak nombor kecil daripada nombor besar."
+      });
+    } else if (mode === 3) {
+      const a = 2 + (i % 11);
+      const b = 2 + ((i * 3) % 10);
+      addUniqueQuestion(pool, seen, {
+        q: `${a} darab ${b} = ?`,
+        a: `${a * b}`,
+        meta: "Tambah, Tolak, Darab dan Bahagi",
+        explain: "Guna fakta sifir."
+      });
+    } else if (mode === 4) {
+      const b = 2 + (i % 10);
+      const c = 2 + ((i * 5) % 10);
+      const a = b * c;
+      addUniqueQuestion(pool, seen, {
+        q: `${a} bahagi ${b} = ?`,
+        a: `${c}`,
+        meta: "Tambah, Tolak, Darab dan Bahagi",
+        explain: "Bahagi songsang kepada darab."
+      });
+    } else if (mode === 5) {
+      const fracs = [
+        { n: 1, d: 2, dec: "0.5" },
+        { n: 1, d: 4, dec: "0.25" },
+        { n: 3, d: 4, dec: "0.75" },
+        { n: 1, d: 5, dec: "0.2" },
+        { n: 1, d: 10, dec: "0.1" },
+        { n: 9, d: 10, dec: "0.9" }
+      ];
+      const f = fracs[i % fracs.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Tukarkan pecahan ${f.n}/${f.d} kepada perpuluhan.`,
+        a: f.dec,
+        meta: "Pecahan dan Perpuluhan",
+        explain: "Gunakan hubungan pecahan dengan perpuluhan."
+      });
+    } else if (mode === 6) {
+      const ringgit1 = 5 + (i % 25);
+      const sen1 = ((i * 15) % 20) * 5;
+      const ringgit2 = 1 + (i % 7);
+      const sen2 = ((i * 10) % 20) * 5;
+      const total1 = ringgit1 * 100 + sen1;
+      const total2 = ringgit2 * 100 + sen2;
+      const diff = Math.max(total1 - total2, 0);
+      const ans = `RM${(diff / 100).toFixed(2)}`;
+      addUniqueQuestion(pool, seen, {
+        q: `Kira: RM${(total1 / 100).toFixed(2)} - RM${(total2 / 100).toFixed(2)} = ?`,
+        a: ans,
+        meta: "Wang",
+        explain: "Tukar kepada sen dahulu untuk kiraan tepat."
+      });
+    } else {
+      const times = [
+        { label: "pukul 7 suku", a: "7:15" },
+        { label: "pukul 8 setengah", a: "8:30" },
+        { label: "pukul 9 tiga suku", a: "9:45" },
+        { label: "pukul 10 tepat", a: "10:00" }
+      ];
+      const t = times[i % times.length];
+      addUniqueQuestion(pool, seen, {
+        q: `${t.label} ditulis dalam angka ialah...`,
+        a: t.a,
+        meta: "Masa dan Waktu",
+        explain: "Tukarkan istilah waktu kepada format jam:minit."
+      });
+    }
+    i += 1;
+  }
+
+  const extras = [
+    { q: "1 meter bersamaan berapa sentimeter?", a: "100 sentimeter", meta: "Panjang, Jisim dan Isi Padu Cecair", explain: "Penukaran asas unit panjang." },
+    { q: "1000 mililiter bersamaan berapa liter?", a: "1 liter", meta: "Panjang, Jisim dan Isi Padu Cecair", explain: "1000 ml = 1 l." },
+    { q: "Bentuk 2D yang mempunyai 4 sisi sama panjang ialah...", a: "Segi empat sama", meta: "Bentuk", explain: "Semua sisi segi empat sama adalah sama panjang." },
+    { q: "Apakah kegunaan carta palang?", a: "Membandingkan data", meta: "Data", explain: "Carta palang tunjuk perbandingan kuantiti." }
+  ];
+  for (const item of extras) addUniqueQuestion(pool, seen, item);
+  return pool.slice(0, target);
+}
+
+function buildSciencePool(target = TARGET_SCIENCE_COUNT) {
+  const pool = [...BASE_SCIENCE_POOL];
+  const seen = new Set(pool.map((x) => `${x.meta}|${x.q}|${x.a}`));
+  const skills = ["Memerhati", "Mengelas", "Mengukur", "Membuat inferens", "Meramal"];
+  const senses = [
+    { organ: "mata", fungsi: "melihat", objek: "warna bunga" },
+    { organ: "hidung", fungsi: "menghidu", objek: "bau sabun" },
+    { organ: "lidah", fungsi: "merasa", objek: "rasa limau" },
+    { organ: "telinga", fungsi: "mendengar", objek: "bunyi loceng" },
+    { organ: "kulit", fungsi: "menyentuh", objek: "permukaan meja" }
+  ];
+  const mammals = ["kucing", "lembu", "gajah", "arnab", "kuda", "kambing"];
+  const eggAnimals = ["ayam", "itik", "penyu", "burung", "ikan", "katak"];
+  const plantNeeds = ["air", "udara", "cahaya matahari"];
+  const plantParts = [
+    { part: "akar", fungsi: "menyerap air" },
+    { part: "daun", fungsi: "membuat makanan" },
+    { part: "batang", fungsi: "menyokong tumbuhan" }
+  ];
+  const lightSources = ["matahari", "mentol", "lampu suluh", "lilin"];
+  const notLightSources = ["bulan", "buku", "meja", "batu"];
+  const electricParts = ["sel kering", "wayar", "suis", "mentol"];
+  const soluble = ["gula", "garam", "serbuk kopi segera", "serbuk minuman"];
+  const insoluble = ["pasir", "minyak", "serbuk kayu", "plastik"];
+  const techShapes = ["kubus", "silinder", "prisma", "sfera"];
+  const contexts = ["di kelas", "di rumah", "di taman", "di makmal mini", "di kantin"];
+
+  let i = 0;
+  while (pool.length < target && i < 100000) {
+    const mode = i % 12;
+    const ctx = contexts[i % contexts.length];
+
+    if (mode === 0) {
+      const skill = skills[i % skills.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Kemahiran proses sains untuk aktiviti memeriksa objek dengan teliti ialah...`,
+        a: "Memerhati",
+        meta: "Kemahiran Saintifik",
+        explain: "Memerhati ialah melihat ciri objek dengan teliti."
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Antara berikut, yang merupakan kemahiran saintifik ialah... (${ctx})`,
+        a: skill,
+        meta: "Kemahiran Saintifik",
+        explain: `${skill} ialah salah satu kemahiran proses sains.`
+      });
+    } else if (mode === 1) {
+      const s = senses[i % senses.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Deria apakah kita guna untuk ${s.objek}?`,
+        a: s.fungsi,
+        meta: "Manusia",
+        explain: `${s.organ} digunakan untuk ${s.fungsi}.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Organ deria untuk aktiviti ${s.fungsi} ialah...`,
+        a: s.organ,
+        meta: "Manusia",
+        explain: `Untuk ${s.fungsi}, kita guna ${s.organ}.`
+      });
+    } else if (mode === 2) {
+      const m = mammals[i % mammals.length];
+      const e = eggAnimals[i % eggAnimals.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Haiwan manakah melahirkan anak: ${m} atau ${e}?`,
+        a: m,
+        meta: "Haiwan",
+        explain: `${m} ialah mamalia yang melahirkan anak.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Adakah ${m} membiak dengan melahirkan anak?`,
+        a: "Ya",
+        meta: "Haiwan",
+        explain: `${m} ialah mamalia.`
+      });
+    } else if (mode === 3) {
+      const e = eggAnimals[i % eggAnimals.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Adakah ${e} membiak dengan bertelur?`,
+        a: "Ya",
+        meta: "Haiwan",
+        explain: `${e} membiak melalui telur.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Nyatakan cara pembiakan utama bagi ${e}.`,
+        a: "Bertelur",
+        meta: "Haiwan",
+        explain: `${e} bertelur untuk membiak.`
+      });
+    } else if (mode === 4) {
+      const need = plantNeeds[i % plantNeeds.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Satu keperluan asas tumbuhan untuk hidup ialah...`,
+        a: need,
+        meta: "Tumbuhan",
+        explain: "Tumbuhan perlukan air, udara dan cahaya matahari."
+      });
+      const p = plantParts[i % plantParts.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Fungsi ${p.part} tumbuhan ialah...`,
+        a: p.fungsi,
+        meta: "Tumbuhan",
+        explain: `${p.part} membantu tumbuhan untuk ${p.fungsi}.`
+      });
+    } else if (mode === 5) {
+      const src = lightSources[i % lightSources.length];
+      const notSrc = notLightSources[i % notLightSources.length];
+      addUniqueQuestion(pool, seen, {
+        q: `${src} ialah sumber cahaya. Betul atau salah?`,
+        a: "Betul",
+        meta: "Terang dan Gelap",
+        explain: `${src} mengeluarkan cahaya.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `${notSrc} ialah sumber cahaya. Betul atau salah?`,
+        a: "Salah",
+        meta: "Terang dan Gelap",
+        explain: `${notSrc} tidak mengeluarkan cahaya sendiri.`
+      });
+    } else if (mode === 6) {
+      addUniqueQuestion(pool, seen, {
+        q: "Bayang-bayang terbentuk apabila cahaya...",
+        a: "Dihalang oleh objek",
+        meta: "Terang dan Gelap",
+        explain: "Apabila cahaya dihalang, bayang-bayang terbentuk."
+      });
+      addUniqueQuestion(pool, seen, {
+        q: "Keadaan tempat yang tiada cahaya dipanggil...",
+        a: "Gelap",
+        meta: "Terang dan Gelap",
+        explain: "Tanpa cahaya, kawasan menjadi gelap."
+      });
+    } else if (mode === 7) {
+      const p1 = electricParts[i % electricParts.length];
+      const p2 = electricParts[(i + 1) % electricParts.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Namakan satu komponen litar elektrik mudah.`,
+        a: p1,
+        meta: "Elektrik",
+        explain: `${p1} ialah komponen asas litar.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Antara ${p1} dan ${p2}, manakah komponen litar elektrik?`,
+        a: p1,
+        meta: "Elektrik",
+        explain: `${p1} ialah komponen yang digunakan dalam litar.`
+      });
+    } else if (mode === 8) {
+      const larut = soluble[i % soluble.length];
+      const takLarut = insoluble[i % insoluble.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Bahan yang larut dalam air ialah ${larut} atau ${takLarut}?`,
+        a: larut,
+        meta: "Campuran",
+        explain: `${larut} boleh larut, ${takLarut} tidak larut.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `${takLarut} larut dalam air. Betul atau salah?`,
+        a: "Salah",
+        meta: "Campuran",
+        explain: `${takLarut} ialah bahan tidak larut.`
+      });
+    } else if (mode === 9) {
+      addUniqueQuestion(pool, seen, {
+        q: "Air mengalir dari tempat ___ ke tempat rendah.",
+        a: "Tinggi",
+        meta: "Bumi",
+        explain: "Air bergerak dari kawasan tinggi ke rendah."
+      });
+      addUniqueQuestion(pool, seen, {
+        q: "Semasa hujan, air akan bergerak ke kawasan...",
+        a: "Lebih rendah",
+        meta: "Bumi",
+        explain: "Aliran air mengikuti graviti."
+      });
+    } else if (mode === 10) {
+      const shape = techShapes[i % techShapes.length];
+      addUniqueQuestion(pool, seen, {
+        q: `${shape} ialah bentuk 3D. Betul atau salah?`,
+        a: "Betul",
+        meta: "Teknologi",
+        explain: `${shape} ialah salah satu bentuk 3D.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Sebutkan satu contoh bentuk 3D.`,
+        a: shape,
+        meta: "Teknologi",
+        explain: `${shape} ialah contoh bentuk 3D.`
+      });
+    } else {
+      const s = senses[(i + 2) % senses.length];
+      const larut = soluble[(i + 1) % soluble.length];
+      addUniqueQuestion(pool, seen, {
+        q: `Soalan ringkas: deria untuk ${s.objek} ialah...`,
+        a: s.fungsi,
+        meta: "Manusia",
+        explain: `Aktiviti ini menggunakan deria ${s.fungsi}.`
+      });
+      addUniqueQuestion(pool, seen, {
+        q: `Dalam eksperimen campuran ${ctx}, bahan larut yang sesuai ialah...`,
+        a: larut,
+        meta: "Campuran",
+        explain: `${larut} akan larut apabila dicampur dengan air.`
+      });
+    }
+    i += 1;
+  }
+
+  const pupils = ["Ali", "Siti", "Mei Mei", "Ravi", "Aiman", "Lina", "Farah", "Haziq"];
+  const smellObjects = ["bunga", "sabun", "makanan", "minyak wangi", "kopi"];
+  const soundObjects = ["loceng", "radio", "tepukan", "pengumuman", "muzik"];
+  const riskyPlaces = ["dapur", "makmal mini", "kantin", "bilik stor"];
+  const dangerSigns = ["bau gas", "bau hangit", "asap tebal", "wayar berbau hangus"];
+  let extra = 0;
+  while (pool.length < target && extra < 100000) {
+    const murid = pupils[extra % pupils.length];
+    const ctx = contexts[extra % contexts.length];
+    const smell = smellObjects[extra % smellObjects.length];
+    const sound = soundObjects[extra % soundObjects.length];
+    const larut = soluble[extra % soluble.length];
+    const takLarut = insoluble[extra % insoluble.length];
+    const telur = eggAnimals[extra % eggAnimals.length];
+    const mamalia = mammals[extra % mammals.length];
+    const part = plantParts[extra % plantParts.length];
+    const source = lightSources[extra % lightSources.length];
+    const place = riskyPlaces[extra % riskyPlaces.length];
+    const sign = dangerSigns[extra % dangerSigns.length];
+
+    addUniqueQuestion(pool, seen, {
+      q: `${murid} menghidu bau ${smell} ${ctx}. Deria yang digunakan ialah...`,
+      a: "Hidu",
+      meta: "Manusia",
+      explain: "Menghidu bau menggunakan deria hidu."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `${murid} mendengar bunyi ${sound} ${ctx}. Organ deria yang digunakan ialah...`,
+      a: "Telinga",
+      meta: "Manusia",
+      explain: "Bunyi didengar menggunakan telinga."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Macam mana kita boleh tahu ada bahaya di ${place}?`,
+      a: `Terhidu ${sign}`,
+      meta: "Manusia",
+      explain: "Deria hidu membantu kita mengesan tanda bahaya awal."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Jika kita terhidu ${sign} di ${place}, apa tindakan pertama?`,
+      a: "Beritahu orang dewasa dengan segera",
+      meta: "Manusia",
+      explain: "Utamakan keselamatan dan maklumkan orang dewasa."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Antara ${mamalia} dan ${telur}, haiwan yang melahirkan anak ialah...`,
+      a: mamalia,
+      meta: "Haiwan",
+      explain: `${mamalia} ialah mamalia.`
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Antara ${telur} dan ${mamalia}, haiwan yang bertelur ialah...`,
+      a: telur,
+      meta: "Haiwan",
+      explain: `${telur} membiak melalui telur.`
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `${murid} menanam pokok ${ctx}. Bahagian tumbuhan yang berfungsi untuk ${part.fungsi} ialah...`,
+      a: part.part,
+      meta: "Tumbuhan",
+      explain: `${part.part} berfungsi untuk ${part.fungsi}.`
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Jika lampu ditutup ${ctx}, keadaan menjadi...`,
+      a: "Gelap",
+      meta: "Terang dan Gelap",
+      explain: "Tanpa cahaya, tempat menjadi gelap."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `${source} ialah sumber cahaya. Betul atau salah? (${ctx})`,
+      a: "Betul",
+      meta: "Terang dan Gelap",
+      explain: `${source} mengeluarkan cahaya.`
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Dalam litar mudah ${ctx}, suis berfungsi untuk...`,
+      a: "Membuka dan menutup litar",
+      meta: "Elektrik",
+      explain: "Suis mengawal aliran arus elektrik."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `${murid} mencampur air dengan ${larut}. Adakah ${larut} larut dalam air?`,
+      a: "Ya",
+      meta: "Campuran",
+      explain: `${larut} ialah bahan larut air.`
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `${murid} mencampur air dengan ${takLarut}. Adakah ${takLarut} larut dalam air?`,
+      a: "Tidak",
+      meta: "Campuran",
+      explain: `${takLarut} ialah bahan tidak larut air.`
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Semasa hujan ${ctx}, air mengalir ke kawasan...`,
+      a: "Rendah",
+      meta: "Bumi",
+      explain: "Air sentiasa mengalir ke tempat rendah."
+    });
+    addUniqueQuestion(pool, seen, {
+      q: `Dalam set binaan, adakah bentuk 3D digunakan?`,
+      a: "Ya",
+      meta: "Teknologi",
+      explain: "Set binaan menggunakan bentuk 3D seperti kubus, prisma dan silinder."
+    });
+
+    extra += 1;
+  }
+
+  return pool.slice(0, target);
+}
+
+let MATH_POOL = [];
+let SCIENCE_POOL = [];
+
+const DEFAULT_APP_CONFIG = {
+  title: "Kuiz Interaktif",
+  subtitle: "Anjuran Program",
+  teamNames: {
+    A: "🦒 Zirafah Data",
+    B: "🐘 Gajah Bentuk",
+    C: "🐝 Lebah Masa",
+    D: "🐯 Harimau Wang",
+    E: "🐞 Ladybird Pecahan",
+    F: "🦓 Zebra Nombor"
+  },
+  useExternalScoreboard: true,
+  realtimeServerUrl: "",
+  externalScoreboardUrl: ""
+};
+
+function loadAppConfig() {
+  try {
+    const raw = localStorage.getItem('quiz_app_config_v1');
+    if (!raw) return { ...DEFAULT_APP_CONFIG, teamNames: { ...DEFAULT_APP_CONFIG.teamNames } };
+    const parsed = JSON.parse(raw);
+    return {
+      title: parsed?.title || DEFAULT_APP_CONFIG.title,
+      subtitle: parsed?.subtitle || DEFAULT_APP_CONFIG.subtitle,
+      teamNames: { ...DEFAULT_APP_CONFIG.teamNames, ...(parsed?.teamNames || {}) },
+      useExternalScoreboard: typeof parsed?.useExternalScoreboard === 'boolean' ? parsed.useExternalScoreboard : true,
+      realtimeServerUrl: parsed?.realtimeServerUrl || "",
+      externalScoreboardUrl: parsed?.externalScoreboardUrl || ""
+    };
+  } catch (err) {
+    return { ...DEFAULT_APP_CONFIG, teamNames: { ...DEFAULT_APP_CONFIG.teamNames } };
+  }
+}
+
+let appConfig = loadAppConfig();
+
+let state = {
+  round: 0,
+  activeSubject: null,
+  isRevealed: false,
+  seconds: 60,
+  isRunning: false,
+  mathOrder: [],
+  scienceOrder: [],
+  mathPointer: 0,
+  sciencePointer: 0,
+  mathCycle: 0,
+  scienceCycle: 0,
+  hasStarted: false
+};
+
+const teamScore = {
+  A: 0,
+  B: 0,
+  C: 0,
+  D: 0,
+  E: 0,
+  F: 0
+};
+
+const timerEl = document.getElementById('timerDisplay');
+const mainTitleEl = document.getElementById('mainTitle');
+const subTitleEl = document.getElementById('subTitle');
+const nextBtn = document.getElementById('nextBtn');
+const revealBtn = document.getElementById('revealBtn');
+const goBtn = document.getElementById('goBtn');
+const qCard = document.getElementById('questionCard');
+const badge = document.getElementById('subjectBadge');
+const qText = document.getElementById('questionText');
+const aWrap = document.getElementById('answerWrap');
+const aText = document.getElementById('answerText');
+const explainText = document.getElementById('explainText');
+const metaText = document.getElementById('qMeta');
+const roundCountEl = document.getElementById('roundCount');
+const questionBlock = document.getElementById('questionBlock');
+const confettiLayer = document.getElementById('confettiLayer');
+const wrongOverlay = document.getElementById('wrongOverlay');
+const correctOverlay = document.getElementById('correctOverlay');
+const syncStatusEl = document.getElementById('syncStatus');
+const scoreAEl = document.getElementById('scoreA');
+const scoreBEl = document.getElementById('scoreB');
+const scoreCEl = document.getElementById('scoreC');
+const scoreDEl = document.getElementById('scoreD');
+const scoreEEl = document.getElementById('scoreE');
+const scoreFEl = document.getElementById('scoreF');
+const teamScoreBtns = Array.from(document.querySelectorAll('.team-score-btn'));
+const nextOnlyBtn = document.getElementById('nextOnlyBtn');
+const refTeamList = document.getElementById('refTeamList');
+const setupToggleBtn = document.getElementById('setupToggleBtn');
+const setupPanel = document.getElementById('setupPanel');
+const setupCloseBtn = document.getElementById('setupCloseBtn');
+const setupLockWrap = document.getElementById('setupLockWrap');
+const setupPinInput = document.getElementById('setupPinInput');
+const setupUnlockBtn = document.getElementById('setupUnlockBtn');
+const setupLockMsg = document.getElementById('setupLockMsg');
+const setupContent = document.getElementById('setupContent');
+const setupTitleInput = document.getElementById('setupTitleInput');
+const setupSubTitleInput = document.getElementById('setupSubTitleInput');
+const teamEditorWrap = document.getElementById('teamEditorWrap');
+const addTeamBtn = document.getElementById('addTeamBtn');
+const questionFileInputA = document.getElementById('questionFileInputA');
+const questionFileInputB = document.getElementById('questionFileInputB');
+const downloadSubjektifTemplateBtn = document.getElementById('downloadSubjektifTemplateBtn');
+const downloadMcqTemplateBtn = document.getElementById('downloadMcqTemplateBtn');
+const importTwoFilesBtn = document.getElementById('importTwoFilesBtn');
+const useExternalScoreboardToggle = document.getElementById('useExternalScoreboardToggle');
+const realtimeServerUrlInput = document.getElementById('realtimeServerUrlInput');
+const externalScoreboardUrlInputSetup = document.getElementById('externalScoreboardUrlInputSetup');
+const setupSaveBtn = document.getElementById('setupSaveBtn');
+const setupResetBtn = document.getElementById('setupResetBtn');
+const setupMsg = document.getElementById('setupMsg');
+const inlineScoreboardCard = document.getElementById('inlineScoreboardCard');
+const typeSubjektif = document.getElementById('typeSubjektif');
+const typeMcq = document.getElementById('typeMcq');
+const externalScoreboardUrl = document.getElementById('externalScoreboardUrl');
+const openScoreboardBtn = document.getElementById('openScoreboardBtn');
+const copyScoreboardBtn = document.getElementById('copyScoreboardBtn');
+
+let timerInterval = null;
+
+function renderTimer() {
+  const m = Math.floor(state.seconds / 60);
+  const s = state.seconds % 60;
+  timerEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (state.seconds <= 10 && state.seconds > 0) {
+    timerEl.classList.add('timer-critical');
+  } else {
+    timerEl.classList.remove('timer-critical');
+  }
+}
+
+function startTimer(duration = 60) {
+  stopTimer();
+  state.seconds = duration;
+  state.isRunning = true;
+  renderTimer();
+
+  timerInterval = setInterval(() => {
+    if (state.seconds <= 0) {
+      stopTimer();
+      return;
+    }
+
+    state.seconds -= 1;
+    renderTimer();
+
+    if (state.seconds <= 0) {
+      stopTimer();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  state.isRunning = false;
+}
+
+function getNextSubject() {
+  if (state.activeSubject === 'math') return 'science';
+  if (state.activeSubject === 'science') return 'math';
+  return 'math';
+}
+
+function shuffleIndices(length) {
+  const arr = Array.from({ length }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const temp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = temp;
+  }
+  return arr;
+}
+
+function resetSubjectOrder(subject, isInitial = false) {
+  if (subject === 'math') {
+    state.mathOrder = shuffleIndices(MATH_POOL.length);
+    state.mathPointer = 0;
+    if (!isInitial) state.mathCycle += 1;
+  } else {
+    state.scienceOrder = shuffleIndices(SCIENCE_POOL.length);
+    state.sciencePointer = 0;
+    if (!isInitial) state.scienceCycle += 1;
+  }
+}
+
+function getTwistLabel(subject, cycle, index) {
+  const mathScenes = ["kantin", "perpustakaan", "padang sekolah", "bilik darjah", "dewan", "rumah"];
+  const scienceScenes = ["taman", "makmal mini", "dapur rumah", "kebun sekolah", "akuarium", "stesen cuaca mini"];
+  const scenes = subject === 'math' ? mathScenes : scienceScenes;
+  return scenes[(cycle + index) % scenes.length];
+}
+
+function isQuestionTypeAllowed(question) {
+  const qType = (question?.type || 'subjektif').toLowerCase();
+  const allowSubjektif = typeSubjektif.checked;
+  const allowMcq = typeMcq.checked;
+  if (!allowSubjektif && !allowMcq) return true;
+  if (qType === 'mcq') return allowMcq;
+  return allowSubjektif;
+}
+
+function getNextQuestionFromSubject(subject) {
+  const pool = subject === 'math' ? MATH_POOL : SCIENCE_POOL;
+  const order = subject === 'math' ? state.mathOrder : state.scienceOrder;
+  const pointer = subject === 'math' ? state.mathPointer : state.sciencePointer;
+  const cycle = subject === 'math' ? state.mathCycle : state.scienceCycle;
+
+  if (!pool.length || !order.length) return null;
+
+  if (pointer >= order.length) {
+    resetSubjectOrder(subject);
+    const retryOrder = subject === 'math' ? state.mathOrder : state.scienceOrder;
+    if (!retryOrder.length) return null;
+    return getNextQuestionFromSubject(subject);
+  }
+
+  let pickedIndex = -1;
+  let scanned = 0;
+  while (scanned < order.length) {
+    const idx = order[(pointer + scanned) % order.length];
+    if (isQuestionTypeAllowed(pool[idx])) {
+      pickedIndex = idx;
+      break;
+    }
+    scanned += 1;
+  }
+  if (pickedIndex < 0) {
+    pickedIndex = order[pointer];
+  }
+  const step = Math.max(scanned + 1, 1);
+  if (subject === 'math') {
+    state.mathPointer += step;
+  } else {
+    state.sciencePointer += step;
+  }
+
+  const base = pool[pickedIndex];
+  if (cycle === 0) {
+    return base;
+  }
+
+  const scene = getTwistLabel(subject, cycle, pickedIndex);
+  return {
+    ...base,
+    q: `${base.q} (Situasi: di ${scene})`,
+    explain: `${base.explain} Variasi pusingan ${cycle + 1}.`
+  };
+}
+
+function updateSubjectUI(subject) {
+  const isMath = subject === 'math';
+  badge.classList.remove('hidden');
+  badge.textContent = isMath ? 'Set A' : 'Set B';
+  badge.className = `absolute top-8 left-8 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest shadow-sm border ${isMath ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-emerald-500 bg-emerald-50 text-emerald-700'}`;
+  qCard.style.borderBottomColor = isMath ? '#6366f1' : '#10b981';
+}
+
+function burstConfetti() {
+  const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f43f5e'];
+  for (let i = 0; i < 42; i += 1) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.left = `${16 + Math.random() * 180}px`;
+    piece.style.top = `${16 + Math.random() * 50}px`;
+    piece.style.setProperty('--dx', `${-140 + Math.random() * 280}px`);
+    piece.style.setProperty('--rot', `${-360 + Math.random() * 720}deg`);
+    piece.style.animationDelay = `${Math.random() * 140}ms`;
+    confettiLayer.appendChild(piece);
+    setTimeout(() => piece.remove(), 1300);
+  }
+}
+
+const CUSTOM_BUZZER_URL = "https://www.myinstants.com/media/sounds/wrong-answer-sound-effect.mp3";
+const CUSTOM_CORRECT_URL = "https://www.myinstants.com/media/sounds/ding-sound-effect_1_CVUaI0C.mp3";
+const buzzerAudio = CUSTOM_BUZZER_URL ? new Audio(CUSTOM_BUZZER_URL) : null;
+const correctAudio = CUSTOM_CORRECT_URL ? new Audio(CUSTOM_CORRECT_URL) : null;
+
+function playBuzzer() {
+  if (buzzerAudio) {
+    try {
+      buzzerAudio.currentTime = 0;
+      void buzzerAudio.play();
+      return;
+    } catch (err) {
+      // Fallback to synthesized buzzer below.
+    }
+  }
+
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  const ctx = new AudioCtx();
+  const t0 = ctx.currentTime;
+  const duration = 0.5;
+
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(0.32, t0 + 0.02);
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  master.connect(ctx.destination);
+
+  const lowpass = ctx.createBiquadFilter();
+  lowpass.type = "lowpass";
+  lowpass.frequency.setValueAtTime(1300, t0);
+  lowpass.Q.value = 1.2;
+  lowpass.connect(master);
+
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  osc1.type = "square";
+  osc2.type = "sawtooth";
+  osc2.detune.value = -9;
+
+  const toneGain = ctx.createGain();
+  toneGain.gain.setValueAtTime(0.22, t0);
+  toneGain.connect(lowpass);
+
+  osc1.connect(toneGain);
+  osc2.connect(toneGain);
+
+  osc1.frequency.setValueAtTime(230, t0);
+  osc1.frequency.linearRampToValueAtTime(190, t0 + 0.12);
+  osc1.frequency.linearRampToValueAtTime(150, t0 + 0.24);
+  osc1.frequency.linearRampToValueAtTime(110, t0 + 0.38);
+
+  osc2.frequency.setValueAtTime(228, t0);
+  osc2.frequency.linearRampToValueAtTime(186, t0 + 0.12);
+  osc2.frequency.linearRampToValueAtTime(146, t0 + 0.24);
+  osc2.frequency.linearRampToValueAtTime(108, t0 + 0.38);
+
+  const noiseBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.35), ctx.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i += 1) {
+    noiseData[i] = (Math.random() * 2 - 1) * 0.45;
+  }
+  const noiseSource = ctx.createBufferSource();
+  noiseSource.buffer = noiseBuffer;
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = "bandpass";
+  noiseFilter.frequency.value = 720;
+  noiseFilter.Q.value = 0.9;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.0001, t0);
+  noiseGain.gain.exponentialRampToValueAtTime(0.08, t0 + 0.015);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+  noiseSource.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(lowpass);
+
+  osc1.start(t0);
+  osc2.start(t0);
+  noiseSource.start(t0);
+
+  osc1.stop(t0 + duration);
+  osc2.stop(t0 + duration);
+  noiseSource.stop(t0 + 0.34);
+
+  setTimeout(() => {
+    void ctx.close();
+  }, Math.ceil((duration + 0.1) * 1000));
+}
+
+function setSyncStatus(mode) {
+  if (!syncStatusEl) return;
+  if (mode === 'live') {
+    syncStatusEl.textContent = 'Sync: LIVE';
+    syncStatusEl.className = 'text-xs font-black uppercase tracking-wide text-emerald-600 mb-2';
+    return;
+  }
+  syncStatusEl.textContent = 'Sync: OFFLINE';
+  syncStatusEl.className = 'text-xs font-black uppercase tracking-wide text-slate-500 mb-2';
+}
+
+function getRealtimeServerUrl() {
+  const configured = String(appConfig.realtimeServerUrl || '').trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  if (window.location.hostname.endsWith('netlify.app')) {
+    return 'https://quiz-stem-realtime.onrender.com';
+  }
+  const origin = window.location.origin;
+  if (!origin || origin === 'null' || origin.startsWith('file')) {
+    return 'http://localhost:3000';
+  }
+  return origin;
+}
+
+function getScoreboardUrl() {
+  const configuredBase = String(appConfig.externalScoreboardUrl || '').trim();
+  let base = configuredBase;
+  if (!base) {
+    if (window.location.hostname === 'kjokuiz.netlify.app') {
+      base = 'https://kjoscore.netlify.app/';
+    } else {
+      base = `${window.location.origin}/scoreboard`;
+    }
+  }
+  const cleanBase = base.replace(/\/+$/, '');
+  const rt = encodeURIComponent(getRealtimeServerUrl());
+  const joiner = cleanBase.includes('?') ? '&' : '?';
+  return `${cleanBase}${joiner}rt=${rt}`;
+}
+
+function updateExternalScoreboardLink() {
+  externalScoreboardUrl.value = getScoreboardUrl();
+}
+
+function saveAppConfig() {
+  localStorage.setItem('quiz_app_config_v1', JSON.stringify(appConfig));
+}
+
+function getTeamKeys() {
+  return Object.keys(appConfig.teamNames);
+}
+
+function applyTeamNamesToUI() {
+  const keys = getTeamKeys();
+  refTeamList.innerHTML = keys.slice(0, 6).map((team, idx) => `<div>\`${idx + 1}\` = ${appConfig.teamNames[team]}</div>`).join('');
+  if (keys.length > 6) {
+    const extra = document.createElement('div');
+    extra.className = 'text-xs text-slate-500 font-semibold';
+    extra.textContent = `+${keys.length - 6} kumpulan tambahan (guna butang markah di panel setup bila perlu).`;
+    refTeamList.appendChild(extra);
+  }
+  const inlineNameEls = inlineScoreboardCard.querySelectorAll('.grid.grid-cols-2.gap-2.mb-3 .text-xs.font-bold');
+  inlineNameEls.forEach((el, idx) => {
+    const team = keys[idx];
+    if (team && appConfig.teamNames[team]) el.textContent = appConfig.teamNames[team];
+  });
+  const teamBtns = inlineScoreboardCard.querySelectorAll('.team-score-btn');
+  teamBtns.forEach((btn) => {
+    const team = btn.dataset.team;
+    if (team && appConfig.teamNames[team]) btn.textContent = `+1 ${appConfig.teamNames[team]}`;
+  });
+}
+
+function applyAppConfigToUI() {
+  mainTitleEl.textContent = appConfig.title;
+  subTitleEl.textContent = appConfig.subtitle;
+  document.title = appConfig.title;
+  applyTeamNamesToUI();
+  inlineScoreboardCard.classList.toggle('hidden', appConfig.useExternalScoreboard);
+  updateExternalScoreboardLink();
+}
+
+function resetQuestionPools(newMathPool, newSciencePool) {
+  if (Array.isArray(newMathPool) && newMathPool.length > 0) MATH_POOL = newMathPool;
+  if (Array.isArray(newSciencePool) && newSciencePool.length > 0) SCIENCE_POOL = newSciencePool;
+  resetSubjectOrder('math', true);
+  resetSubjectOrder('science', true);
+}
+
+function normalizeQuestionItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  if (!item.q || !item.a) return null;
+  const rawType = String(item.type || item.jenis || item.questionType || '').toLowerCase().trim();
+  const type = ['mcq', 'multiple', 'multiple choice', 'pilihan berganda'].includes(rawType) ? 'mcq' : 'subjektif';
+  return {
+    q: String(item.q),
+    a: String(item.a),
+    meta: item.meta ? String(item.meta) : 'Umum',
+    explain: item.explain ? String(item.explain) : '',
+    type
+  };
+}
+
+function parseUploadedQuestionJSON(rawText) {
+  const parsed = JSON.parse(rawText);
+  let math = [];
+  let science = [];
+  if (Array.isArray(parsed?.math) || Array.isArray(parsed?.science)) {
+    math = (parsed.math || []).map(normalizeQuestionItem).filter(Boolean);
+    science = (parsed.science || []).map(normalizeQuestionItem).filter(Boolean);
+    return { math, science };
+  }
+  if (Array.isArray(parsed?.questions)) {
+    parsed.questions.forEach((q) => {
+      const clean = normalizeQuestionItem(q);
+      if (!clean) return;
+      const subject = String(q.subject || '').toLowerCase();
+      if (subject === 'science') science.push(clean);
+      else math.push(clean);
+    });
+    return { math, science };
+  }
+  throw new Error('Format JSON tidak sah');
+}
+
+function escapeCSV(value) {
+  const text = String(value ?? '');
+  if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
+function parseCSVLine(line) {
+  const cells = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (ch === ',' && !inQuotes) {
+      cells.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  cells.push(cur);
+  return cells.map((c) => c.trim());
+}
+
+function parseUploadedQuestionCSV(rawText, defaultSubject = 'math') {
+  const lines = rawText.replace(/\r/g, '').split('\n').filter((l) => l.trim().length > 0);
+  if (lines.length < 2) throw new Error('CSV kosong');
+  const header = parseCSVLine(lines[0]).map((h) => h.toLowerCase().trim());
+  const findHeaderIndex = (aliases) => {
+    for (const alias of aliases) {
+      const idx = header.indexOf(alias);
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+  const normalizeSubject = (value) => {
+    const s = String(value || '').toLowerCase().trim();
+    if (['science', 'sains'].includes(s)) return 'science';
+    if (['math', 'matematik', 'mathematics'].includes(s)) return 'math';
+    return defaultSubject;
+  };
+
+  const idxSubjectStd = findHeaderIndex(['subject', 'subjek']);
+  const idxQStd = findHeaderIndex(['q', 'question', 'soalan']);
+  const idxAStd = findHeaderIndex(['a', 'answer', 'jawapan', 'jawapan betul']);
+  const idxMetaStd = findHeaderIndex(['meta', 'topik', 'topic']);
+  const idxExplainStd = findHeaderIndex(['explain', 'penerangan', 'huraian', 'hint']);
+  const idxTypeStd = findHeaderIndex(['type', 'jenis']);
+  const idxWrong1 = findHeaderIndex(['jawapan salah 1', 'incorrect answer 1']);
+  const idxWrong2 = findHeaderIndex(['jawapan salah 2', 'incorrect answer 2']);
+  const idxWrong3 = findHeaderIndex(['jawapan salah 3', 'incorrect answer 3']);
+
+  const isStandard = idxQStd >= 0 && idxAStd >= 0;
+  const isGimkitStyle = header.includes('question') && header.includes('correct answer');
+
+  if (!isStandard && !isGimkitStyle) {
+    throw new Error('Header CSV tak dikenali');
+  }
+
+  if (isGimkitStyle) {
+    const idxQ = header.indexOf('question');
+    const idxA = header.indexOf('correct answer');
+    const idxSubject = findHeaderIndex(['subject', 'subjek']);
+    const math = [];
+    const science = [];
+    for (let i = 1; i < lines.length; i += 1) {
+      const cols = parseCSVLine(lines[i]);
+      const subject = normalizeSubject(idxSubject >= 0 ? cols[idxSubject] : defaultSubject);
+      const clean = normalizeQuestionItem({
+        q: cols[idxQ] || '',
+        a: cols[idxA] || '',
+        meta: 'Import CSV',
+        explain: '',
+        type: idxTypeStd >= 0 ? cols[idxTypeStd] : ''
+      });
+      if (!clean) continue;
+      if (subject === 'science') science.push(clean);
+      else math.push(clean);
+    }
+    return { math, science };
+  }
+
+  const idx = {
+    subject: idxSubjectStd,
+    q: idxQStd,
+    a: idxAStd,
+    meta: idxMetaStd,
+    explain: idxExplainStd
+  };
+  if (idx.q < 0 || idx.a < 0) {
+    throw new Error('Header CSV tak lengkap');
+  }
+  const math = [];
+  const science = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const cols = parseCSVLine(lines[i]);
+    const raw = {
+      q: cols[idx.q] || '',
+      a: cols[idx.a] || '',
+      meta: idx.meta >= 0 ? (cols[idx.meta] || 'Umum') : 'Umum',
+      explain: idx.explain >= 0 ? (cols[idx.explain] || '') : '',
+      type: idxTypeStd >= 0 ? (cols[idxTypeStd] || '') : ''
+    };
+    if (!raw.type && (idxWrong1 >= 0 || idxWrong2 >= 0 || idxWrong3 >= 0)) {
+      raw.type = 'mcq';
+    }
+    const clean = normalizeQuestionItem(raw);
+    if (!clean) continue;
+    const subject = normalizeSubject(idx.subject >= 0 ? cols[idx.subject] : defaultSubject);
+    if (subject === 'science') science.push(clean);
+    else math.push(clean);
+  }
+  return { math, science };
+}
+
+function getRealtimePayload() {
+  return {
+    sourceClientId: MODERATOR_CLIENT_ID,
+    updatedAt: Date.now(),
+    round: state.round,
+    hasStarted: state.hasStarted,
+    activeSubject: state.activeSubject,
+    isRevealed: state.isRevealed,
+    scores: { ...teamScore },
+    settings: {
+      title: appConfig.title,
+      subtitle: appConfig.subtitle,
+      teamNames: { ...appConfig.teamNames },
+      useExternalScoreboard: appConfig.useExternalScoreboard
+    },
+    view: {
+      meta: metaText.textContent || '',
+      question: qText.textContent || '',
+      answer: aText.textContent || '',
+      explain: explainText.textContent || ''
+    }
+  };
+}
+
+function applyRealtimePayload(payload) {
+  if (!payload) return;
+  if (payload.scores) {
+    Object.assign(teamScore, payload.scores);
+    renderTeamScore();
+  }
+  if (payload.settings && typeof payload.settings === 'object') {
+    appConfig = {
+      ...appConfig,
+      title: payload.settings.title || appConfig.title,
+      subtitle: payload.settings.subtitle || appConfig.subtitle,
+      teamNames: { ...appConfig.teamNames, ...(payload.settings.teamNames || {}) },
+      useExternalScoreboard: typeof payload.settings.useExternalScoreboard === 'boolean' ? payload.settings.useExternalScoreboard : appConfig.useExternalScoreboard
+    };
+    applyAppConfigToUI();
+  }
+  if (typeof payload.round === 'number') {
+    state.round = payload.round;
+    roundCountEl.textContent = state.round;
+  }
+  if (typeof payload.hasStarted === 'boolean') {
+    state.hasStarted = payload.hasStarted;
+  }
+  if (payload.activeSubject) {
+    state.activeSubject = payload.activeSubject;
+    updateSubjectUI(state.activeSubject);
+  }
+  if (payload.view) {
+    if (typeof payload.view.meta === 'string') metaText.textContent = payload.view.meta;
+    if (typeof payload.view.question === 'string') qText.textContent = payload.view.question;
+    if (typeof payload.view.answer === 'string') aText.textContent = payload.view.answer;
+    if (typeof payload.view.explain === 'string') explainText.textContent = payload.view.explain;
+  }
+  if (typeof payload.isRevealed === 'boolean') {
+    state.isRevealed = payload.isRevealed;
+    aWrap.classList.toggle('hidden', !state.isRevealed);
+    revealBtn.textContent = state.isRevealed ? 'Sembunyi Jawapan' : 'Semak Jawapan';
+  }
+  if (state.hasStarted) {
+    setTeamButtonsEnabled(true);
+    goBtn.classList.add('hidden');
+    badge.classList.remove('hidden');
+  } else {
+    setTeamButtonsEnabled(false);
+  }
+}
+
+function emitRealtimeState() {
+  if (!socket || !socket.connected) return;
+  if (!appConfig.useExternalScoreboard) return;
+  socket.emit('state:update', getRealtimePayload());
+}
+
+function initRealtimeSync() {
+  if (typeof io !== 'function') {
+    setSyncStatus('offline');
+    return;
+  }
+  socket = io(getRealtimeServerUrl(), { transports: ['websocket', 'polling'] });
+  socket.on('connect', () => {
+    setSyncStatus('live');
+    socket.emit('state:register', { role: 'moderator', clientId: MODERATOR_CLIENT_ID });
+    emitRealtimeState();
+  });
+  socket.on('disconnect', () => {
+    setSyncStatus('offline');
+  });
+  socket.on('state:init', (payload) => {
+    if (!payload) return;
+    if (payload.sourceClientId === MODERATOR_CLIENT_ID) return;
+    applyRealtimePayload(payload);
+  });
+  socket.on('state:update', (payload) => {
+    if (!payload) return;
+    if (payload.sourceClientId === MODERATOR_CLIENT_ID) return;
+    applyRealtimePayload(payload);
+  });
+}
+
+function playCorrectPing() {
+  if (correctAudio) {
+    try {
+      correctAudio.currentTime = 0;
+      void correctAudio.play();
+      return;
+    } catch (err) {
+      // Fallback to synthesized correct sound.
+    }
+  }
+
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  const ctx = new AudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  const t0 = ctx.currentTime;
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(740, t0);
+  osc.frequency.exponentialRampToValueAtTime(1120, t0 + 0.14);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + 0.24);
+  setTimeout(() => {
+    void ctx.close();
+  }, 400);
+}
+
+function correctAnswerAndNext(team) {
+  if (!state.hasStarted) return;
+  if (!Object.prototype.hasOwnProperty.call(teamScore, team)) return;
+  teamScore[team] += 1;
+  renderTeamScore();
+  emitRealtimeState();
+  correctOverlay.classList.remove('active');
+  void correctOverlay.offsetWidth;
+  correctOverlay.classList.add('active');
+  playCorrectPing();
+  setTimeout(() => {
+    nextQuestion();
+  }, 620);
+}
+
+function wrongAnswerAndNext() {
+  if (!state.hasStarted) return;
+  wrongOverlay.classList.remove('active');
+  void wrongOverlay.offsetWidth;
+  wrongOverlay.classList.add('active');
+  playBuzzer();
+  setTimeout(() => {
+    nextQuestion();
+  }, 680);
+}
+
+function renderTeamScore() {
+  scoreAEl.textContent = String(teamScore.A);
+  scoreBEl.textContent = String(teamScore.B);
+  scoreCEl.textContent = String(teamScore.C);
+  scoreDEl.textContent = String(teamScore.D);
+  scoreEEl.textContent = String(teamScore.E);
+  scoreFEl.textContent = String(teamScore.F);
+}
+
+function setTeamButtonsEnabled(enabled) {
+  for (const btn of teamScoreBtns) {
+    btn.disabled = !enabled;
+  }
+}
+
+function awardPointAndNext(team) {
+  correctAnswerAndNext(team);
+}
+
+function nextQuestion() {
+  if (goBtn && !goBtn.classList.contains('hidden')) {
+    goBtn.classList.add('hidden');
+  }
+  const targetSubject = getNextSubject();
+  const targetPool = targetSubject === 'math' ? MATH_POOL : SCIENCE_POOL;
+  if (!targetPool.length) {
+    state.hasStarted = false;
+    setTeamButtonsEnabled(false);
+    metaText.textContent = targetSubject === 'math' ? 'Set A kosong' : 'Set B kosong';
+    qText.textContent = 'Upload CSV untuk set soalan ini di Setup.';
+    aWrap.classList.add('hidden');
+    stopTimer();
+    return;
+  }
+  state.hasStarted = true;
+  setTeamButtonsEnabled(true);
+  state.round += 1;
+  state.isRevealed = false;
+  state.activeSubject = targetSubject;
+  const randomQ = getNextQuestionFromSubject(state.activeSubject);
+  if (!randomQ) {
+    metaText.textContent = 'Tiada soalan';
+    qText.textContent = 'Semak fail CSV yang dimuat naik.';
+    aWrap.classList.add('hidden');
+    stopTimer();
+    return;
+  }
+
+  roundCountEl.textContent = state.round;
+  updateSubjectUI(state.activeSubject);
+
+  metaText.textContent = randomQ.meta;
+  qText.textContent = randomQ.q;
+  aText.textContent = randomQ.a;
+  explainText.textContent = randomQ.explain || '';
+
+  aWrap.classList.add('hidden');
+  revealBtn.textContent = 'Semak Jawapan';
+
+  questionBlock.classList.remove('animate-in');
+  void questionBlock.offsetWidth;
+  questionBlock.classList.add('animate-in');
+
+  startTimer(60);
+  emitRealtimeState();
+}
+
+nextBtn.addEventListener('click', nextQuestion);
+if (nextOnlyBtn) {
+  nextOnlyBtn.addEventListener('click', () => {
+    nextQuestion();
+  });
+}
+goBtn.addEventListener('click', () => {
+  burstConfetti();
+  nextQuestion();
+});
+teamScoreBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const team = btn.dataset.team;
+    awardPointAndNext(team);
+  });
+});
+
+const SETUP_PIN = '1234';
+let isSetupUnlocked = false;
+
+function nextTeamKey() {
+  const keys = getTeamKeys();
+  let code = 65;
+  while (keys.includes(String.fromCharCode(code))) code += 1;
+  return String.fromCharCode(code);
+}
+
+function renderTeamEditor() {
+  const keys = getTeamKeys();
+  teamEditorWrap.innerHTML = '';
+  keys.forEach((team, idx) => {
+    const row = document.createElement('div');
+    row.className = 'grid grid-cols-[80px_1fr_auto] gap-2 items-center';
+    row.innerHTML = `
+      <div class="text-xs font-black text-slate-500 uppercase">Kump ${idx + 1}</div>
+      <input data-team-input="${team}" class="rounded-xl border border-slate-300 px-3 py-2 font-semibold" value="${(appConfig.teamNames[team] || '').replace(/"/g, '&quot;')}" />
+      <button type="button" data-team-remove="${team}" class="rounded-xl bg-rose-100 text-rose-700 px-3 py-2 text-xs font-bold">Buang</button>
+    `;
+    teamEditorWrap.appendChild(row);
+  });
+
+  teamEditorWrap.querySelectorAll('[data-team-remove]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const team = btn.getAttribute('data-team-remove');
+      if (getTeamKeys().length <= 2) {
+        showSetupMessage('Minimum 2 kumpulan diperlukan.', true);
+        return;
+      }
+      delete appConfig.teamNames[team];
+      delete teamScore[team];
+      renderTeamEditor();
+      applyTeamNamesToUI();
+      renderTeamScore();
+    });
+  });
+}
+
+function fillSetupInputs() {
+  setupTitleInput.value = appConfig.title;
+  setupSubTitleInput.value = appConfig.subtitle;
+  renderTeamEditor();
+  useExternalScoreboardToggle.checked = appConfig.useExternalScoreboard;
+  realtimeServerUrlInput.value = appConfig.realtimeServerUrl;
+  externalScoreboardUrlInputSetup.value = appConfig.externalScoreboardUrl;
+}
+
+function showSetupMessage(msg, isError = false) {
+  setupMsg.textContent = msg;
+  setupMsg.className = isError ? 'text-sm font-bold text-rose-600' : 'text-sm font-bold text-emerald-600';
+}
+
+setupToggleBtn.addEventListener('click', () => {
+  setupPanel.classList.remove('hidden');
+  fillSetupInputs();
+  showSetupMessage('');
+});
+
+setupCloseBtn.addEventListener('click', () => {
+  setupPanel.classList.add('hidden');
+});
+
+setupPanel.addEventListener('click', (event) => {
+  if (event.target === setupPanel) setupPanel.classList.add('hidden');
+});
+
+openScoreboardBtn.addEventListener('click', () => {
+  window.open(getScoreboardUrl(), '_blank', 'noopener,noreferrer');
+});
+
+copyScoreboardBtn.addEventListener('click', async () => {
+  const url = getScoreboardUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    copyScoreboardBtn.textContent = 'Disalin!';
+    setTimeout(() => {
+      copyScoreboardBtn.textContent = 'Salin Link';
+    }, 1200);
+  } catch (err) {
+    externalScoreboardUrl.select();
+    document.execCommand('copy');
+    copyScoreboardBtn.textContent = 'Disalin!';
+    setTimeout(() => {
+      copyScoreboardBtn.textContent = 'Salin Link';
+    }, 1200);
+  }
+});
+
+setupUnlockBtn.addEventListener('click', () => {
+  if (setupPinInput.value === SETUP_PIN) {
+    isSetupUnlocked = true;
+    setupLockWrap.classList.add('hidden');
+    setupContent.classList.remove('hidden');
+    showSetupMessage('Setup unlocked.');
+    return;
+  }
+  setupLockMsg.textContent = 'PIN salah.';
+  setupLockMsg.className = 'text-xs text-rose-600 font-bold';
+});
+
+addTeamBtn.addEventListener('click', () => {
+  if (!isSetupUnlocked) return;
+  const key = nextTeamKey();
+  appConfig.teamNames[key] = `Kumpulan ${getTeamKeys().length + 1}`;
+  teamScore[key] = 0;
+  renderTeamEditor();
+  applyTeamNamesToUI();
+  renderTeamScore();
+});
+
+setupSaveBtn.addEventListener('click', () => {
+  if (!isSetupUnlocked) return;
+  appConfig.title = setupTitleInput.value.trim() || DEFAULT_APP_CONFIG.title;
+  appConfig.subtitle = setupSubTitleInput.value.trim() || DEFAULT_APP_CONFIG.subtitle;
+  const inputs = teamEditorWrap.querySelectorAll('[data-team-input]');
+  inputs.forEach((input) => {
+    const team = input.getAttribute('data-team-input');
+    appConfig.teamNames[team] = input.value.trim() || `Kumpulan ${team}`;
+    if (typeof teamScore[team] !== 'number') teamScore[team] = 0;
+  });
+  appConfig.useExternalScoreboard = !!useExternalScoreboardToggle.checked;
+  appConfig.realtimeServerUrl = realtimeServerUrlInput.value.trim();
+  appConfig.externalScoreboardUrl = externalScoreboardUrlInputSetup.value.trim();
+  saveAppConfig();
+  applyAppConfigToUI();
+  if (socket) {
+    socket.disconnect();
+    socket = null;
+  }
+  initRealtimeSync();
+  emitRealtimeState();
+  showSetupMessage('Setup disimpan.');
+});
+
+setupResetBtn.addEventListener('click', () => {
+  if (!isSetupUnlocked) return;
+  appConfig = {
+    title: DEFAULT_APP_CONFIG.title,
+    subtitle: DEFAULT_APP_CONFIG.subtitle,
+    teamNames: { ...DEFAULT_APP_CONFIG.teamNames },
+    useExternalScoreboard: true,
+    realtimeServerUrl: "",
+    externalScoreboardUrl: ""
+  };
+  saveAppConfig();
+  applyAppConfigToUI();
+  fillSetupInputs();
+  emitRealtimeState();
+  showSetupMessage('Setup reset ke default.');
+});
+
+importTwoFilesBtn.addEventListener('click', async () => {
+  if (!isSetupUnlocked) return;
+  const fileA = questionFileInputA.files?.[0] || null;
+  const fileB = questionFileInputB.files?.[0] || null;
+  if (!fileA && !fileB) {
+    showSetupMessage('Pilih sekurang-kurangnya satu fail (Set A atau Set B).', true);
+    return;
+  }
+  try {
+    let importedA = null;
+    let importedB = null;
+
+    if (fileA) {
+      const rawA = await fileA.text();
+      const isCSVA = /\.csv$/i.test(fileA.name) || fileA.type === 'text/csv';
+      const parsedA = isCSVA ? parseUploadedQuestionCSV(rawA, 'math') : parseUploadedQuestionJSON(rawA);
+      importedA = parsedA.math.length ? parsedA.math : (parsedA.science.length ? parsedA.science : []);
+    }
+    if (fileB) {
+      const rawB = await fileB.text();
+      const isCSVB = /\.csv$/i.test(fileB.name) || fileB.type === 'text/csv';
+      const parsedB = isCSVB ? parseUploadedQuestionCSV(rawB, 'science') : parseUploadedQuestionJSON(rawB);
+      importedB = parsedB.science.length ? parsedB.science : (parsedB.math.length ? parsedB.math : []);
+    }
+
+    resetQuestionPools(importedA && importedA.length ? importedA : MATH_POOL, importedB && importedB.length ? importedB : SCIENCE_POOL);
+    showSetupMessage(`Import berjaya. Set A: ${MATH_POOL.length}, Set B: ${SCIENCE_POOL.length}`);
+    emitRealtimeState();
+  } catch (err) {
+    showSetupMessage('Import gagal. Semak format fail CSV/JSON.', true);
+  } finally {
+    questionFileInputA.value = '';
+    questionFileInputB.value = '';
+  }
+});
+
+downloadSubjektifTemplateBtn.addEventListener('click', () => {
+  const rows = [
+    ['soalan', 'jawapan betul', 'hint'],
+    ['Nyatakan ibu negara Malaysia.', 'Kuala Lumpur', 'Ibu negara terletak di Semenanjung'],
+    ['Contoh soalan subjektif kedua', 'Contoh jawapan', 'Contoh hint']
+  ];
+  const content = rows.map((r) => r.map(escapeCSV).join(',')).join('\n');
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'template-subjektif.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+downloadMcqTemplateBtn.addEventListener('click', () => {
+  const rows = [
+    ['soalan', 'jawapan betul', 'jawapan salah 1', 'jawapan salah 2', 'jawapan salah 3', 'hint'],
+    ['Planet ketiga dari matahari ialah...', 'Bumi', 'Marikh', 'Musytari', 'Venus', 'Planet kita'],
+    ['Contoh soalan MCQ kedua', 'Jawapan Betul', 'Salah 1', 'Salah 2', 'Salah 3', 'Contoh hint']
+  ];
+  const content = rows.map((r) => r.map(escapeCSV).join(',')).join('\n');
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'template-mcq.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.repeat) return;
+  if (event.code === 'Numpad0') {
+    event.preventDefault();
+    revealBtn.click();
+    return;
+  }
+  if (event.code === 'NumpadDecimal') {
+    event.preventDefault();
+    wrongAnswerAndNext();
+    return;
+  }
+  const keys = getTeamKeys();
+  const keypadMap = {
+    Numpad1: keys[0],
+    Numpad2: keys[1],
+    Numpad3: keys[2],
+    Numpad4: keys[3],
+    Numpad5: keys[4],
+    Numpad6: keys[5]
+  };
+  const team = keypadMap[event.code];
+  if (!team) return;
+  event.preventDefault();
+  awardPointAndNext(team);
+});
+
+revealBtn.addEventListener('click', () => {
+  if (!qText.textContent || qText.textContent.includes('Sedia untuk mulakan')) return;
+
+  state.isRevealed = !state.isRevealed;
+  aWrap.classList.toggle('hidden', !state.isRevealed);
+
+  if (state.isRevealed) {
+    revealBtn.textContent = 'Sembunyi Jawapan';
+    stopTimer();
+  } else {
+    revealBtn.textContent = 'Semak Jawapan';
+    if (state.seconds > 0) {
+      startTimer(state.seconds);
+    }
+  }
+  emitRealtimeState();
+});
+
+document.getElementById('resetTimerBtn').addEventListener('click', () => {
+  startTimer(60);
+});
+
+qText.textContent = 'Sedia untuk mulakan kuiz?';
+metaText.textContent = 'Tekan butang di bawah';
+resetSubjectOrder('math', true);
+resetSubjectOrder('science', true);
+setupContent.classList.add('hidden');
+setupLockWrap.classList.remove('hidden');
+setupPinInput.value = '';
+applyAppConfigToUI();
+renderTeamScore();
+setTeamButtonsEnabled(false);
+updateExternalScoreboardLink();
+renderTimer();
+initRealtimeSync();
+</script>
+</body>
+</html>
